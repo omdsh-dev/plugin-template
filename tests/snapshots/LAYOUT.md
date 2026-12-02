@@ -1,12 +1,10 @@
 # Snapshot Fixtures
 
-Store stable expected output for product-visible behavior in `tests/snapshots/`.
-Use descriptive filenames such as `command-help.expected.txt` and keep the
-owning test responsible for the exact fixture inventory.
+Keep stable user- or model-visible output in named fixtures such as
+`command-help.expected.txt`; the owning test enumerates them. Use focused
+assertions for internal shapes, and exclude timestamps, machine paths, and
+secrets.
 
-Do not add snapshots for internal object shapes, unstable timestamps,
-credentials, absolute workstation paths, or output that can be asserted more
-clearly with focused values. This placeholder defines no refresh command because
-it contains no fixtures. Introduce the repository-local refresh command and
-document it in `tests/LAYOUT.md` in the same change as the first snapshot, then
-review every changed fixture semantically.
+With the first fixture, add a deterministic refresh command to
+[the test layout](../LAYOUT.md). Review each refreshed fixture for meaning, not
+just passing tests.

@@ -41,7 +41,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: '24.22.3'
 
       - name: Verify SHA256 and publish tarball
         run: |

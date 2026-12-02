@@ -3,13 +3,13 @@ packages:
 
 autoInstallPeers: false
 
-# DSH 0.2.2-rc.3 vendors these exact @deepseek-ai packages, which were published
-# inside the supply-chain policy window. Re-review these pins when bumping DSH.
+# Exact release-age exceptions for the pinned DSH vendor dependencies.
+# Review these alongside the manifest and lockfile when retargeting DSH.
 minimumReleaseAgeExclude:
-  - '@deepseek-ai/cordis@4.1.0'
-  - '@deepseek-ai/cordis-plugin-loader@1.1.0'
-  - '@deepseek-ai/cosmokit@1.9.0'
-  - '@deepseek-ai/schemastery@3.19.0'
+  - '@deepseek-ai/cordis@4.2.0-alpha.2'
+  - '@deepseek-ai/cordis-plugin-loader@1.2.0-alpha.2'
+  - '@deepseek-ai/cosmokit@1.10.0-alpha.2'
+  - '@deepseek-ai/schemastery@3.20.0-alpha.2'
 
 # Runtime and declaration builds run explicitly in CI and before packing; no
 # install-time prepare hook is required.

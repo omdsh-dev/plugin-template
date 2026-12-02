@@ -1,82 +1,72 @@
 ---
 name: dsh-plugin-implement
-description: "Implement a planned standalone DSH plugin: plugin form, injections, schema configuration, fiber-owned registrations, display resources, docs, and focused tests."
+description: Implement planned behavior and lifecycle in a standalone DSH plugin.
 ---
 
 # Implement a Standalone DSH Plugin
 
-This skill applies the implementation rules shared by official DSH plugins. It is guidance, not permission to expand scope: implement the approved handoff, inspect every current API you import, and stop for a design decision when the code would change the planned public behavior.
+1. **Confirm the boundary.** Read the approved
+   [plan](../dsh-plugin-plan/SKILL.md), target contributor notes and README, and
+   actual source/config/test owners. Inspect the installed public declarations
+   for each imported API. If a required contract is absent, stop at the
+   [repository boundary](../../../docs/dsh-plugin-contracts.md#repository-boundary).
+   Record the exact host-facing service and lifecycle contract in the README
+   before wiring it. Return any unplanned public behavior or API change to
+   planning.
+2. **Implement the entry and schema.** Keep the agreed Loader, config, runtime,
+   and service owners. Follow
+   [plugin forms](../../../docs/dsh-plugin-contracts.md#plugin-forms) and
+   [dependencies](../../../docs/dsh-plugin-contracts.md#dependencies). Import by
+   package name across packages and with `.ts` extensions locally; add aliases
+   or project references only for actual production imports. Resolve defaults
+   once in their owner. Validate config, parser inputs, queued or durable/file
+   data, model/tool JSON, and worker/process/wire inputs; trust typed
+   same-process calls. Reject local misconfiguration at load and environmental
+   unavailability at the earliest operation that knows. Fail clearly if a
+   requested registration cannot run instead of silently skipping it or falling
+   back to a less secure provider.
+3. **Wire effects and events.** Capture and test real disposers under the
+   [lifecycle contract](../../../docs/dsh-plugin-contracts.md#lifecycle-ownership).
+   Contain extension callbacks under the owning service's rules. Use one
+   controller or transaction per async operation unless ownership or settlement
+   is independent. Extend Cordis types by declaration merging only for services
+   or events the package defines. Persist model-visible facts in the owning
+   session event before deriving prompts, history, replay, UI echoes, or query
+   views. Pin stable model-visible text; test dynamic output in the assembled
+   consumer.
+   - **Service interception:** use `Service.metadata`,
+     `[Service.resolveIntercept]()`, and `[Service.mergeIntercept](...values)`
+     when needed. Test precedence through `ctx.intercept()`. Reserve
+     `ctx[Context.root]` for actual root access, not injection.
+   - **Tools:** check the installed `@deepseek-ai/dsh-tools` declarations. Use
+     `ctx.tools.register(tool)` in the owning fiber. For per-Agent availability,
+     register in a provider-owned `AgentToolRegistry` from
+     `@deepseek-ai/dsh-tools/pipeline`, attach it via
+     `ctx.tools.include(registry)`, and update `registry.set(agent, names)`.
+     Execution policies inspect `exec.definition`: a PTC root's
+     `ctx.tools.getAll()` lists model-direct tools, not program bindings. The
+     profile selects the root. Cover render intent, locations, input schema, and
+     visible output in the README and tests.
+4. **Sync package surfaces.** Update the
+   [manifest](../../../docs/dsh-plugin-contracts.md#manifest-and-compatibility),
+   [display](../../../docs/dsh-plugin-contracts.md#display-metadata-and-icon),
+   [bundle rows](../../../docs/dsh-plugin-contracts.md#bundle-composition), and
+   [browser contract](../../../docs/dsh-plugin-contracts.md#browser-client-contract)
+   as applicable. For a browser face load
+   [client](../dsh-plugin-client/SKILL.md) and, for product copy,
+   [i18n](../dsh-plugin-i18n/SKILL.md). Document public functions, classes,
+   non-obvious types, fields, and events in JSDoc. Record prerequisites,
+   config/defaults, behavior, errors, disposal, composition, display,
+   verification, distribution, and durable limits in the README, plus
+   model/token/cache effects where applicable. Remove obsolete template teaching
+   text; if `src/LAYOUT.md` reached a derived plugin, remove it before exit.
+5. **Prove the change.** Run focused tests as you build. Use the
+   [evidence contract](../../../docs/dsh-plugin-contracts.md#evidence) for the
+   real Loader, behavior, disposal, and risk-specific consumer tests; use the
+   [shared checks](../../../docs/dsh-plugin-contracts.md#build-and-distribution)
+   for changed package surfaces.
 
-## Read current owners
-
-Read the target project-root files `AGENTS.md`, `README.md`, and `docs/dsh-plugin-contracts.md`, plus the source, configuration, contract, display, and focused test owners named by the current package layout. Inspect only declarations installed below the repository root for every imported API and record the exact host-facing service contract in the package README before changing service relationships or lifecycle code. Stop when a required contract is absent; do not read another checkout.
-
-Keep `src/index.ts` as the Loader boundary and keep service, composition, configuration, runtime, and other capability responsibilities in their actual focused owners. Move cohesive behavior to capability-named modules only when the implementation warrants the split.
-
-For tool plugins, define the tool's render intent, locations, input schema, and visible output in the package README and tests. Do not rely on a workspace-only cookbook or SDK index; the package must contain the contract it needs.
-
-## Preserve the selected plugin form
-
-For a function plugin, keep one ESM namespace entry:
-
-```ts
-export const name = 'stable-plugin-id'
-export const inject = ['requiredService']
-export interface PluginConfig { /* serializable fields */ }
-export const Config: Schema<PluginConfig> = Schema.object({ /* validation and defaults */ })
-export function apply(ctx: Context, config: PluginConfig): void { /* effects */ }
-```
-
-Keep the schema value named `Config` and the public shape type named `PluginConfig`; this avoids the `interface Config` / `const Config` declaration-merge false positive in `no-redeclare`. Import the schema from `@deepseek-ai/schemastery` and the context type from `@deepseek-ai/cordis`. Do not add a default export. The real Cordis Loader unwraps `exports.default ?? exports`; a stray default export drops `inject`, `Config`, and `apply` from the loaded namespace.
-
-For a service plugin, default-export the `Service` subclass and use the class's current Cordis `inject`/`Config`/initialization conventions. Do not mix a service default export with competing function-plugin namespace metadata.
-
-## Use services explicitly
-
-List every required service in `inject` before reading `ctx.<service>`. Read an optional service through `ctx.get(name)`; use scoped `ctx.inject` when behavior must attach and detach as that optional service appears. Extend Cordis through declaration merging only when the package actually defines a context service or typed event.
-
-Use package names across package boundaries and `.ts` extensions for local relative imports. Apply `docs/dsh-plugin-contracts.md#dependencies` when placing a package, and add no dependency, path alias, or project reference without a production import; never add a path that leaves the repository.
-
-## Validate configuration and failures
-
-Represent every deployment-varying choice as a documented, Schemastery-validated `Config` field. Resolve defaults once at the owning implementation boundary. Reject self-contained misconfiguration at load; reject environment-dependent unavailability at the earliest operation that can judge it. Never silently skip a requested registration or fall back to a less secure provider.
-
-Trust TypeScript at typed same-process calls. Add runtime validation at configuration, parser, queued, durable/file, model/tool JSON, worker, process, and wire inputs, not around values already guaranteed by a local static interface.
-
-Credentials never appear as literal defaults, committed patch values, logs, diagnostics, snapshots, or tests. Accept credential references or environment-variable names through the owning DSH mechanism.
-
-## Own lifecycle effects
-
-Every registry contribution must be an effect. Use `ctx.effect()`, `ctx.on()`, or the disposer returned by the registry so unloading the plugin fiber removes the contribution. A registration call that returns a disposer must be returned or captured by an owning effect, not discarded.
-
-Publish state and emit events only after the operation's success point. Contain extension callbacks according to the owning service's rules. One asynchronous operation should have one lifecycle controller or transaction unless an independent owner or settlement point requires separate state. Disposal must stop new work and await owned in-flight work when the public contract promises quiescence.
-
-Waterfall listeners call `next()` when delegating. Returning without it deliberately takes over or short-circuits the chain and must be documented and tested.
-
-## Keep model-visible facts durable
-
-Anything added to a model request must be reconstructable from the session log. Add the owning session event before deriving prompts, history, replay, UI echoes, or query views. Pin stable model-visible text and test dynamic output through the real assembled application path.
-
-## Maintain display metadata
-
-Follow `docs/dsh-plugin-contracts.md#display-metadata-and-icon` for the exported locale, icon, and `files` rules. The package's actual owner stores the physical assets; this template uses `src/assets/`. Verify the rendered title, description, and icon in a consuming profile.
-
-## Maintain a browser face
-
-Only add a client face when the planned behavior needs it. Declare `dsh.client` with `platform: 'web'`, export the built bundle at `./client`, keep module-side effects inside the lazy factory, and externalize only modules supplied by the host module table. Follow `dsh-plugin-client` for slot registration, settings, JSX, and ModuleLoader artifact checks.
-
-## Maintain composition and package metadata
-
-Keep `package.json` exports, files, peers, development dependencies, `engines.dsh`, `dsh.manifestVersion`, `dsh.bundle.patch`, `dsh.client`, TypeScript references, display resources, and `cordis.patch.yml` synchronized with code. A bundle patch inserts or overrides profile rows only; host source modifications belong in DSH itself and cannot be represented by `cordis.patch.yml`.
-
-An id-targeted patch replaces the complete target `config`; restate every retained field. Static metadata such as `id` and `name` stays literal; `!!js` interpolation is permitted in plugin `config` values and in the `disabled` gate in DSH composition.
-
-## Document the package contract
-
-Update public JSDoc and the package README in the same change as configuration, defaults, errors, events, exports, or behavior. Document prerequisites, configuration, behavior, failure modes, lifecycle/disposal, composition, display metadata, verification, distribution assumptions, model/token/cache effects when relevant, and durable limitations. Remove template teaching text once it no longer describes the plugin, including deleting template-only `src/LAYOUT.md` from the target repository before implementation is complete.
-
-Every exported function, class, type with non-obvious use, configuration field, and event needs concise contract documentation. Comments preserve behavior, ownership, timing, failure, and non-obvious rationale; they do not narrate implementation steps or tests.
-
-## Implementation exit condition
-
-Run focused tests while implementing, then return an updated handoff naming files changed, services imported, config fields, registrations/disposers, events, display resources, client resources, bundle rows, docs updated, and tests currently passing. Implementation is not complete until every planned behavior has an observable test owner and no unplanned public API or configuration remains.
+**Handoff:** Report actual service imports, config/contract and artifact
+changes, registrations with their disposers, emitted events, and exact evidence.
+Every planned behavior must have an observable test owner; no unapproved API or
+config remains.
